@@ -17,7 +17,7 @@ from rich.console import Console
 from rich.table import Table
 
 from ai_tk_graph_copier import DEFAULT_TEMPLATE
-from ai_tk_graph_copier.preflight import Check, environment_checks, find_siblings, sibling_checks
+from ai_tk_graph_copier.preflight import Check, environment_checks, find_siblings, needs_docker, sibling_checks
 
 app = typer.Typer(no_args_is_help=True, help=__doc__.splitlines()[0])
 console = Console()
@@ -116,14 +116,15 @@ def new(
     answers = parse_data(data)
     if skip_setup:
         answers["run_setup"] = False
-    if not _print_checks("Environment", environment_checks(need_docker=bool(answers.get("use_docker")))):
-        raise typer.Exit(1)
 
     if preset is None:
         preset = "custom" if (defaults or not sys.stdin.isatty()) else _choose_preset()
     if preset not in PRESETS:
         raise typer.BadParameter(f"unknown preset '{preset}' (choose from {', '.join(PRESETS)})")
     user_defaults = {**smart_defaults(dest), **PRESETS[preset]}
+    # Docker is required only when known answers select the Dockerfile or the sandbox; `doctor` re-checks later
+    if not _print_checks("Environment", environment_checks(need_docker=needs_docker({**user_defaults, **answers}))):
+        raise typer.Exit(1)
 
     if answers.get("dep_source", user_defaults.get("dep_source")) == "local":
         siblings = (dest / str(answers.get("siblings_dir", user_defaults.get("siblings_dir", "..")))).resolve()
@@ -190,7 +191,7 @@ def doctor(path: Annotated[Path, typer.Argument(help="Project directory")] = Pat
     """Check tools, local checkouts, then run `cli info doctor` and `cli skills sync --check` in the project."""
     answers_path = path / ANSWERS_FILE
     answers = yaml.safe_load(answers_path.read_text()) if answers_path.is_file() else {}
-    ok = _print_checks("Environment", environment_checks(need_docker=bool(answers.get("use_docker"))))
+    ok = _print_checks("Environment", environment_checks(need_docker=needs_docker(answers)))
     if answers.get("dep_source") == "local":
         siblings = (path / answers.get("siblings_dir", "..")).resolve()
         ok &= _print_checks("Local checkouts", sibling_checks(siblings, with_graph=bool(answers.get("with_graph"))))

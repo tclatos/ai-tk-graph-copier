@@ -5,7 +5,7 @@ import typer
 from typer.testing import CliRunner
 
 from ai_tk_graph_copier.cli import app, parse_data, smart_defaults
-from ai_tk_graph_copier.preflight import sibling_checks
+from ai_tk_graph_copier.preflight import needs_docker, sibling_checks
 
 
 def test_parse_data_reads_yaml_values() -> None:
@@ -39,6 +39,20 @@ def test_smart_defaults_without_checkouts_keep_template_default(tmp_path: Path) 
 def test_sibling_checks_flag_missing_graph(tmp_path: Path) -> None:
     _checkout(tmp_path / "genai-tk")
     assert [c.status for c in sibling_checks(tmp_path, with_graph=True)] == ["pass", "fail"]
+
+
+@pytest.mark.parametrize(
+    ("answers", "expected"),
+    [
+        ({}, False),
+        ({"extras": ["streamlit"]}, False),
+        ({"use_docker": True}, True),
+        ({"extras": ["streamlit", "aio-sandbox"]}, True),
+        ({"extras": "aio-sandbox"}, True),
+    ],
+)
+def test_needs_docker_only_for_dockerfile_or_sandbox(answers: dict[str, object], expected: bool) -> None:
+    assert needs_docker(answers) is expected
 
 
 def test_update_refuses_non_template_project(tmp_path: Path) -> None:

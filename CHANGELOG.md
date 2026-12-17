@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- `genai-new new` / `doctor` require Docker only when the Dockerfile (`use_docker`) or the `aio-sandbox`
+  extra is selected; otherwise a missing Docker is just a warning.
+
 ## [0.1.0]
 
 First release, replacing genai-tk's built-in `cli init` scaffolder.

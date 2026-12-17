@@ -59,12 +59,22 @@ def sibling_checks(siblings_dir: Path, *, with_graph: bool) -> list[Check]:
     return checks
 
 
+def needs_docker(answers: dict[str, object]) -> bool:
+    """Return True when the chosen options need Docker: the Dockerfile or the aio-sandbox extra."""
+    extras = answers.get("extras")
+    selected = [extras] if isinstance(extras, str) else extras if isinstance(extras, list) else []
+    return bool(answers.get("use_docker")) or "aio-sandbox" in selected
+
+
 def environment_checks(*, need_docker: bool = False) -> list[Check]:
-    """Return the tool checks needed to generate and set up a project."""
+    """Return the tool checks needed to generate and set up a project.
+
+    Docker is only required when ``need_docker`` is set; otherwise a missing Docker is a warning.
+    """
     return [
         _tool_check("uv", required=True, hint="install from https://docs.astral.sh/uv/"),
         _tool_check("git", required=True, hint="required by copier and uv git sources"),
         _python_check(),
         _tool_check("just", required=False, hint="optional task runner (https://just.systems)"),
-        _tool_check("docker", required=need_docker, hint="needed only for the Docker image"),
+        _tool_check("docker", required=need_docker, hint="needed only for the Docker image or the sandbox"),
     ]
