@@ -12,6 +12,7 @@ from typing import Annotated
 
 import typer
 import yaml
+from copier.errors import CopierError
 from rich.console import Console
 from rich.table import Table
 
@@ -63,8 +64,9 @@ def _git_identity() -> dict[str, str]:
 
 
 def smart_defaults(dest: Path) -> dict[str, object]:
-    """Defaults inferred from the environment: git identity and nearby genai-tk checkouts."""
-    defaults: dict[str, object] = {**_git_identity()}
+    """Defaults inferred from the environment: project name, git identity and nearby genai-tk checkouts."""
+    name = dest.resolve().name.replace("-", " ").replace("_", " ").strip()
+    defaults: dict[str, object] = {"project_name": name.title() if name.islower() else name, **_git_identity()}
     siblings = find_siblings(dest.resolve().parent)
     if siblings is not None:
         defaults["dep_source"] = "local"
@@ -129,16 +131,20 @@ def new(
         if not _print_checks("Local checkouts", sibling_checks(siblings, with_graph=with_graph)):
             console.print("[yellow]Pass -d dep_source=git to use git sources instead.[/yellow]")
 
-    run_copy(
-        template,
-        dest,
-        data=answers,
-        user_defaults=user_defaults,
-        vcs_ref=ref,
-        defaults=defaults,
-        unsafe=True,
-        cleanup_on_error=False,
-    )
+    try:
+        run_copy(
+            template,
+            dest,
+            data=answers,
+            user_defaults=user_defaults,
+            vcs_ref=ref,
+            defaults=defaults,
+            unsafe=True,
+            cleanup_on_error=False,
+        )
+    except (ValueError, CopierError) as exc:
+        console.print(f"[red]✗ {exc}[/red]")
+        raise typer.Exit(1) from exc
 
 
 @app.command()
@@ -161,18 +167,22 @@ def update(
         console.print("[red]Commit or stash your changes first — copier update needs a clean git tree.[/red]")
         raise typer.Exit(1)
 
-    run_update(
-        path,
-        data=parse_data(data),
-        skip_tasks=skip_setup,
-        ask=ask or (),
-        skip_answered=not reask_all,
-        defaults=not reask_all and not ask,
-        vcs_ref=ref,
-        overwrite=True,
-        unsafe=True,
-        conflict="inline",
-    )
+    try:
+        run_update(
+            path,
+            data=parse_data(data),
+            skip_tasks=skip_setup,
+            ask=ask or (),
+            skip_answered=not reask_all,
+            defaults=not reask_all and not ask,
+            vcs_ref=ref,
+            overwrite=True,
+            unsafe=True,
+            conflict="inline",
+        )
+    except (ValueError, CopierError) as exc:
+        console.print(f"[red]✗ {exc}[/red]")
+        raise typer.Exit(1) from exc
 
 
 @app.command()

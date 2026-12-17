@@ -45,3 +45,8 @@ def test_update_refuses_non_template_project(tmp_path: Path) -> None:
     result = CliRunner().invoke(app, ["update", str(tmp_path)])
     assert result.exit_code == 1
     assert ".copier-answers.yml" in result.output
+
+
+@pytest.mark.parametrize(("folder", "name"), [("rfq-analyst", "Rfq Analyst"), ("MyApp", "MyApp")])
+def test_smart_defaults_derive_project_name(tmp_path: Path, folder: str, name: str) -> None:
+    assert smart_defaults(tmp_path / folder)["project_name"] == name
