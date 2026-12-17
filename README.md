@@ -62,8 +62,8 @@ genai-new update --ask llm_provider    # re-ask one question
 genai-new doctor                       # tools, checkouts, `cli info doctor`, `cli skills sync --check`
 ```
 
-Example code (example tool, flow, adapter, Streamlit page, getting-started skill) is generated once and
-never touched by updates.
+Updates are a 3-way merge (old template render → your project → new template render): edited or deleted
+example files stay as you left them; enabling a feature later (e.g. `-d project_type=both`) adds its files.
 
 ## How skills work
 

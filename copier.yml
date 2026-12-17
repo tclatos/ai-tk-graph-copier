@@ -18,12 +18,6 @@ _exclude:
   - .git
   - .DS_Store
   - .svn
-  # Example code is generated once; updates never resurrect or overwrite it.
-  - "{% if _copier_operation == 'update' -%}{{ package_name }}/tools/example_tool.py{%- endif %}"
-  - "{% if _copier_operation == 'update' -%}{{ package_name }}/flows/example_flow.py{%- endif %}"
-  - "{% if _copier_operation == 'update' -%}{{ package_name }}/adapter.py{%- endif %}"
-  - "{% if _copier_operation == 'update' -%}{{ package_name }}/ui/streamlit/pages/demos/hello_agent.py{%- endif %}"
-  - "{% if _copier_operation == 'update' -%}skills/custom/getting-started{%- endif %}"
 
 _tasks:
   - command: "[ -d .git ] || git init -q"

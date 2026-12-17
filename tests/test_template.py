@@ -133,3 +133,24 @@ def test_local_project_installs_and_passes_its_tests(template_src: str, tmp_path
     for cmd in (["uv", "run", "pytest", "-q"], ["uv", "run", "cli", "skills", "sync", "--check"]):
         proc = subprocess.run(cmd, cwd=out, capture_output=True, text=True, check=False)
         assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-3000:]
+
+
+def test_update_enabling_a_feature_adds_its_files(template_src: str, tmp_path: Path) -> None:
+    from copier import run_update
+
+    out = tmp_path / "p"
+    run_copy(
+        template_src,
+        out,
+        data={**BASE, "project_type": "agent"},
+        defaults=True,
+        unsafe=True,
+        quiet=True,
+        vcs_ref="HEAD",
+    )
+    for cmd in (["git", "add", "-A"], ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init"]):
+        subprocess.run(cmd, cwd=out, check=True)
+    run_update(
+        out, data={"project_type": "both"}, defaults=True, overwrite=True, unsafe=True, quiet=True, vcs_ref="HEAD"
+    )
+    assert (out / "demo_app/flows/example_flow.py").is_file()

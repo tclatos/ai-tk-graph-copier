@@ -20,5 +20,6 @@ just lint
 - `justfile.jinja`: escape just's own `{{ }}` with `{% raw %}`.
 - Model IDs / env vars in `copier.yml` must exist in genai-tk's `config/providers/*.yaml`.
 - New question → update README "Questions" table, add a render test, bump CHANGELOG.
-- Example code that users are expected to rewrite must be listed in `_exclude` for updates.
+- Do not `_exclude` example code on update: the 3-way merge already preserves user edits/deletions, and
+  excluding breaks enabling a feature later.
 - Wrapper code: Python 3.12+, Pydantic models, typer + rich, absolute imports.

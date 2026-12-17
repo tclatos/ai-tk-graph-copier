@@ -148,7 +148,7 @@ def update(
     ask: Annotated[list[str] | None, typer.Option("--ask", help="Re-ask this question (repeatable)")] = None,
     reask_all: Annotated[bool, typer.Option("--reask", help="Re-ask every question")] = False,
     ref: Annotated[str | None, typer.Option("--ref", help="Template git ref; default: latest tag")] = None,
-    skip_setup: Annotated[bool, typer.Option("--skip-setup", help="Do not run setup tasks")] = False,
+    skip_setup: Annotated[bool, typer.Option("--skip-setup", help="Do not run setup tasks this time")] = False,
 ) -> None:
     """Apply template changes (and changed answers) to an existing project via a 3-way merge."""
     from copier import run_update
@@ -161,12 +161,10 @@ def update(
         console.print("[red]Commit or stash your changes first — copier update needs a clean git tree.[/red]")
         raise typer.Exit(1)
 
-    answers = parse_data(data)
-    if skip_setup:
-        answers["run_setup"] = False
     run_update(
         path,
-        data=answers,
+        data=parse_data(data),
+        skip_tasks=skip_setup,
         ask=ask or (),
         skip_answered=not reask_all,
         defaults=not reask_all and not ask,
