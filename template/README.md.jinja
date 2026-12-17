@@ -1,0 +1,79 @@
+# {{ project_name }}
+
+{{ description }}
+
+Built on [genai-tk](https://github.com/tclatos/genai-tk){% if with_graph %} and [genai-graph](https://github.com/tclatos/genai-graph){% endif %},
+generated from [ai-tk-graph-copier](https://github.com/tclatos/ai-tk-graph-copier).
+
+## Quick start
+
+```bash
+cp .env.example .env        # add {{ llm_api_key_env }}
+just install                # uv sync + cli skills sync
+just doctor                 # checks packages, config and API keys
+uv run cli app ask "Hello"  # one-shot LLM call
+```
+{%- if project_type in ["agent", "both"] %}
+
+### Agents
+
+```bash
+uv run cli agents list
+uv run cli agents run default "What is 12 * 7?"
+uv run cli agents run research "Explain GraphRAG in 5 bullet points"
+```
+
+Profiles live in [config/agents.yaml](config/agents.yaml); tools in [{{ package_name }}/tools/]({{ package_name }}/tools/).
+{%- endif %}
+{%- if project_type in ["workflow", "both"] %}
+
+### Workflows
+
+```bash
+uv run cli workflow list
+uv run cli workflow run example --dry-run
+uv run cli workflow run example/uppercase
+```
+
+Flows live in [{{ package_name }}/flows/]({{ package_name }}/flows/); profiles in [config/workflows.yaml](config/workflows.yaml).
+{%- endif %}
+{%- if with_graph %}
+
+### Document graphs & benchmarks
+
+```bash
+uv run cli docgraph --help
+uv run cli bench --help
+```
+
+See [config/docgraph.yaml](config/docgraph.yaml), [config/bench.yaml](config/bench.yaml) and [{{ package_name }}/adapter.py]({{ package_name }}/adapter.py).
+{%- endif %}
+{%- if "streamlit" in extras %}
+
+### Web app
+
+```bash
+just webapp
+```
+{%- endif %}
+
+## Layout
+
+| Path | Purpose |
+|---|---|
+| `config/app_conf.yaml` | Main config: profiles (`local`, `pytest`), default models, CLI commands |
+| `{{ package_name }}/commands.py` | Project CLI commands (`uv run cli app ...`) |
+| `skills.yaml` | Skill sources + lock — `uv run cli skills sync` |
+| `skills/custom/` | Your own skills (never touched by sync) |
+| `tests/` | Smoke tests (fake LLM, no API key needed) |
+
+## Keeping up to date
+
+| What | How |
+|---|---|
+| genai-tk / genai-graph code | `uv lock --upgrade-package genai-tk{% if with_graph %} --upgrade-package genai-graph{% endif %} && uv sync` |
+| Bundled skills | `uv run cli skills sync` (`--check` in CI) |
+| This project's scaffolding | `just update-template` (`copier update --trust`) — answers are in `.copier-answers.yml` |
+
+To change an answer (e.g. add the `docling` extra):
+`copier update --trust --data 'extras=[streamlit, docling]'`.

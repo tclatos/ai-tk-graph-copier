@@ -1,0 +1,91 @@
+# {{ project_name }} — genai-tk configuration
+# Docs: https://github.com/tclatos/genai-tk/blob/main/docs/design/01_configuration_and_profiles.md
+
+# Active profile — override with the GENAITK_PROFILE env var.
+profile: ${oc.env:GENAITK_PROFILE,local}
+
+paths:
+  home: ${oc.env:HOME}
+  project: ${oc.env:PWD}
+  src: ${paths.project}/{{ package_name }}
+  config: ${paths.project}/config
+  data_root: ${paths.project}/data
+
+# :merge: lists files to deep-merge into the config.
+# - `package:<pkg>/<path>` entries load files shipped inside an installed package (loaded first,
+#   so provider/model registries stay in sync with the genai-tk version you depend on).
+# - Other entries are gitignore-style patterns relative to this directory ('!' excludes).
+:merge:
+  - package:genai_tk/default_config/providers
+  - package:genai_tk/default_config/markdownize.yaml
+  - "**/*.yaml"
+  - "!examples/**"
+
+:env:
+  LOGURU_LEVEL: INFO
+  LANGSMITH_TRACING: "false"
+
+# :profiles: holds per-profile overrides, deep-merged after the :merge: files.
+:profiles:
+  local:
+    llm:
+      models:
+        default: {{ llm_default }}
+        fast_model: {{ llm_fast }}
+        fake: parrot_local@fake
+      cache: sqlite
+      cache_path: ${paths.data_root}/llm_cache/langchain.db
+    embeddings:
+      models:
+        default: {{ embeddings_default }}{% if embeddings_default.endswith('@fake') %}  # {{ llm_provider }} has no embeddings — pick a real model before using RAG{% endif %}
+        fake: embeddings_768@fake
+    vector_store:
+      default: InMemory
+    llm_cache:
+      method: memory
+
+  # Used by the test-suite (tests/conftest.py): no API key required.
+  pytest:
+    llm:
+      models:
+        default: parrot_local@fake
+        fast_model: parrot_local@fake
+        fake: parrot_local@fake
+    embeddings:
+      models:
+        default: embeddings_768@fake
+        fake: embeddings_768@fake
+    llm_cache:
+      method: memory
+
+prefect:
+  host: "127.0.0.1"
+  port: 4200
+  auto_start: true
+
+cli:
+  commands:
+    - genai_tk.cli.commands_core.CoreCommands
+    - genai_tk.cli.commands_info.InfoCommands
+    - genai_tk.cli.commands_test.TestCommands
+    - genai_tk.cli.commands_skills.SkillsCommands
+    - genai_tk.agents.commands_agents.AgentCommands
+    - genai_tk.workflow.commands.WorkflowCommands
+    - genai_tk.workflow.prefect_commands.PrefectCommands
+    - genai_tk.extra.commands_extra.ExtraCommands
+    - genai_tk.protocols.mcp.cli_commands.McpCommands
+    - genai_tk.cli.commands_monitoring.MonitoringCommands
+    - genai_tk.cli.commands_trajectory.TrajectoryCommands
+{%- if 'aio-sandbox' in extras %}
+    - genai_tk.agents.sandbox.cli_commands.SandboxCommands
+{%- endif %}
+{%- if 'linkml' in extras %}
+    - genai_tk.extra.structured.commands_linkml.LinkMLCommands
+{%- endif %}
+{%- if with_graph %}
+    - genai_graph.core.commands_graph.GraphCommands
+    - genai_graph.core.commands_docgraph.DocGraphCommands
+    - genai_graph.core.commands_docbench.DocBenchCommands
+    - genai_graph.core.commands_bench.BenchCommands
+{%- endif %}
+    - {{ package_name }}.commands.ProjectCommands

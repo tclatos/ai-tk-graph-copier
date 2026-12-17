@@ -1,0 +1,18 @@
+# Workflow profiles — each top-level key binds a WorkflowConfig model (`_model`) to
+# a `default` profile plus optional named profiles that override it.
+#
+#   uv run cli workflow list
+#   uv run cli workflow show example
+#   uv run cli workflow run example --dry-run
+#   uv run cli workflow run example/uppercase
+#
+# Docs: https://github.com/tclatos/genai-tk/blob/main/docs/prefect.md
+
+example:
+  _model: {{ package_name }}.flows.example_flow.ExampleWorkflowConfig
+  default:
+    input_dir: ${paths.data_root}/raw
+    output_dir: ${paths.data_root}/processed
+    uppercase: false
+  uppercase:
+    uppercase: true

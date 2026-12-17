@@ -1,0 +1,248 @@
+# Copier template for projects built on genai-tk (and optionally genai-graph).
+#
+#   copier copy --trust gh:tclatos/ai-tk-graph-copier my-project
+#   cd my-project && copier update --trust            # pull later template improvements
+#
+# Or use the thin wrapper:  uvx --from git+https://github.com/tclatos/ai-tk-graph-copier genai-new my-project
+
+_min_copier_version: "9.4.0"
+_subdirectory: template
+_templates_suffix: .jinja
+_answers_file: .copier-answers.yml
+
+_exclude:
+  - copier.yml
+  - "~*"
+  - "*.py[co]"
+  - __pycache__
+  - .git
+  - .DS_Store
+  - .svn
+  # Example code is generated once; updates never resurrect or overwrite it.
+  - "{% if _copier_operation == 'update' -%}{{ package_name }}/tools/example_tool.py{%- endif %}"
+  - "{% if _copier_operation == 'update' -%}{{ package_name }}/flows/example_flow.py{%- endif %}"
+  - "{% if _copier_operation == 'update' -%}{{ package_name }}/adapter.py{%- endif %}"
+  - "{% if _copier_operation == 'update' -%}{{ package_name }}/ui/streamlit/pages/demos/hello_agent.py{%- endif %}"
+  - "{% if _copier_operation == 'update' -%}skills/custom/getting-started{%- endif %}"
+
+_tasks:
+  - command: "[ -d .git ] || git init -q"
+    when: "{{ _copier_operation == 'copy' }}"
+  - command: uv sync
+    when: "{{ run_setup }}"
+  - command: uv run cli skills sync
+    when: "{{ run_setup }}"
+  - command: uv run cli info llm-profile --reload || echo "models.dev cache not fetched (offline?)"
+    when: "{{ run_setup }}"
+  - command: uv run cli info doctor --offline || true
+    when: "{{ run_setup }}"
+
+_message_after_copy: |
+  ✅ Project "{{ project_name }}" created.
+
+  Next steps:
+    cd {{ _copier_conf.dst_path }}
+    cp .env.example .env              # then fill in {{ llm_api_key_env or "your API keys" }}
+  {%- if not run_setup %}
+    uv sync && uv run cli skills sync
+  {%- endif %}
+    uv run cli info doctor            # verify install, config and API keys
+  {%- if project_type in ['agent', 'both'] %}
+    uv run cli agents run default "Hello!"
+  {%- endif %}
+  {%- if project_type in ['workflow', 'both'] %}
+    uv run cli workflow run example --dry-run
+  {%- endif %}
+
+  Update later with:  copier update --trust   (or: genai-new update)
+
+_message_after_update: |
+  🔄 "{{ project_name }}" updated. Resolve any *.rej / conflict markers, then run:
+    uv sync && uv run cli skills sync && uv run cli info doctor
+
+# ── Identity ────────────────────────────────────────────────────────────────
+
+project_name:
+  type: str
+  help: Human-readable project name
+  placeholder: My AI App
+  validator: "{% if not project_name.strip() %}Project name is required{% endif %}"
+
+package_name:
+  type: str
+  help: Python package name (import name)
+  default: "{{ project_name | lower | regex_replace('[^a-z0-9]+', '_') | regex_replace('^_+|_+$', '') }}"
+  validator: >-
+    {% if not (package_name | regex_search('^[a-z][a-z0-9_]*$')) %}
+    Use lowercase letters, digits and underscores; start with a letter.
+    {% endif %}
+
+project_slug:
+  type: str
+  help: Distribution name (pyproject / Docker image)
+  default: "{{ package_name | replace('_', '-') }}"
+  when: false
+
+description:
+  type: str
+  help: One-line project description
+  default: "{{ project_name }} — built with genai-tk"
+
+author_name:
+  type: str
+  help: Author name
+  default: ""
+
+author_email:
+  type: str
+  help: Author email
+  default: ""
+
+# ── Shape ───────────────────────────────────────────────────────────────────
+
+project_type:
+  type: str
+  help: What kind of application is this?
+  choices:
+    "Agent app (agent profiles, tools, skills)": agent
+    "Workflow app (Prefect flows + YAML profiles)": workflow
+    "Both": both
+  default: agent
+
+with_graph:
+  type: bool
+  help: Include genai-graph (document graphs, GraphRAG, benchmarks)?
+  default: false
+
+# ── Dependency sources ──────────────────────────────────────────────────────
+
+dep_source:
+  type: str
+  help: Where should genai-tk / genai-graph come from?
+  choices:
+    "Git (github.com/tclatos, pinned to a ref)": git
+    "Local editable sibling checkouts (contributors)": local
+  default: git
+
+genai_tk_ref:
+  type: str
+  help: genai-tk git ref (branch, tag or commit)
+  default: main
+  when: "{{ dep_source == 'git' }}"
+
+genai_graph_ref:
+  type: str
+  help: genai-graph git ref (branch, tag or commit)
+  default: main
+  when: "{{ dep_source == 'git' and with_graph }}"
+
+siblings_dir:
+  type: str
+  help: Directory containing the genai-tk (and genai-graph) checkouts, relative to the project
+  default: ".."
+  when: "{{ dep_source == 'local' }}"
+
+# ── Optional features ───────────────────────────────────────────────────────
+
+extras:
+  type: str
+  help: Optional genai-tk extras to install
+  multiselect: true
+  choices:
+    "streamlit — web UI": streamlit
+    "docling — local PDF/Office conversion": docling
+    "deerflow — DeerFlow agent harness": deerflow
+    "aio-sandbox — sandboxed code execution": aio-sandbox
+    "nlp — spaCy NLP / PII detection": nlp
+    "linkml — LinkML structured extraction": linkml
+    "linkml-map — LinkML mapping": linkml-map
+    "postgres — PgVector / Postgres stores": postgres
+    "chromadb — Chroma vector store": chromadb
+    "monitoring — Langfuse / tracing": monitoring
+  # genai-graph's benchmark commands need linkml
+  default: "{{ '[streamlit, linkml]' if with_graph else '[streamlit]' }}"
+
+llm_provider:
+  type: str
+  help: Primary LLM provider (sets default models and the API key to configure)
+  choices:
+    "OpenRouter (one key, many models)": openrouter
+    OpenAI: openai
+    Anthropic: anthropic
+    Mistral: mistral
+    Google Gemini: google
+    Azure OpenAI: azure
+    Groq: groq
+    "Eden AI": edenai
+  default: openrouter
+
+llm_default:
+  type: str
+  when: false
+  default: >-
+    {{ {'openrouter': 'gpt-4.1-mini@openrouter', 'openai': 'gpt-4.1-mini@openai',
+        'anthropic': 'claude-sonnet-4.5@anthropic', 'mistral': 'mistral-small@mistral',
+        'google': 'gemini-2.5-flash@google', 'azure': 'gpt-4.1-mini@azure',
+        'groq': 'gpt-oss-120b@groq', 'edenai': 'gpt_oss120@edenai'}[llm_provider] }}
+
+llm_fast:
+  type: str
+  when: false
+  default: >-
+    {{ {'openrouter': 'claude-haiku@openrouter', 'anthropic': 'claude-haiku@anthropic',
+        'edenai': 'mistral-small@edenai'}.get(llm_provider, llm_default) }}
+
+embeddings_default:
+  type: str
+  when: false
+  default: >-
+    {{ {'openrouter': 'text_3_small@openrouter', 'openai': 'text_3_small@openai',
+        'azure': 'ada_002@azure', 'edenai': 'text_3_small@edenai'}.get(llm_provider, 'embeddings_768@fake') }}
+
+llm_api_key_env:
+  type: str
+  when: false
+  default: >-
+    {{ {'openrouter': 'OPENROUTER_API_KEY', 'openai': 'OPENAI_API_KEY', 'anthropic': 'ANTHROPIC_API_KEY',
+        'mistral': 'MISTRAL_API_KEY', 'google': 'GOOGLE_API_KEY', 'azure': 'AZURE_OPENAI_API_KEY',
+        'groq': 'GROQ_API_KEY', 'edenai': 'EDENAI_API_KEY'}[llm_provider] }}
+
+# ── Skills & assistants ─────────────────────────────────────────────────────
+
+skill_tiers:
+  type: str
+  help: Bundled skill tiers to sync into ./skills (via `cli skills sync`)
+  multiselect: true
+  choices:
+    "runtime — used by agents at run time": runtime
+    "development — for coding assistants working on this project": development
+    "governance — security / compliance guidance": governance
+    "vendor — third-party framework skills": vendor
+  default: "[runtime, development, governance]"
+
+ide:
+  type: str
+  help: Coding assistants to generate instruction files for (AGENTS.md is always generated)
+  multiselect: true
+  choices:
+    GitHub Copilot: copilot
+    Claude Code: claude
+    Cursor: cursor
+  default: "[copilot]"
+
+# ── Delivery ────────────────────────────────────────────────────────────────
+
+use_docker:
+  type: bool
+  help: Generate a Dockerfile (Streamlit or CLI image)?
+  default: false
+
+use_ci:
+  type: bool
+  help: Generate a GitHub Actions CI workflow (lint + tests)?
+  default: true
+
+run_setup:
+  type: bool
+  help: Run `uv sync`, `cli skills sync` and `cli info doctor` after generation?
+  default: true

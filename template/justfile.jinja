@@ -1,0 +1,68 @@
+# {{ project_name }} — run `just` to list recipes.
+
+set dotenv-load := true
+
+default:
+    @just --list
+
+# Install / refresh dependencies and skills
+install:
+    uv sync
+    uv run cli skills sync
+
+# Check the installation: packages, config, API keys
+doctor:
+    uv run cli info doctor
+
+# Format and lint
+fmt:
+    uv run ruff format .
+    uv run ruff check --fix .
+
+lint:
+    uv run ruff check .
+    uv run ruff format --check .
+
+# Run the test-suite (fake LLM — no API key needed)
+test *args:
+    uv run pytest {% raw %}{{ args }}{% endraw %}
+
+# Lint, test, and verify skills are in sync with their sources
+check: lint test
+    uv run cli skills sync --check
+
+# Refresh skills from their sources (keeps local edits unless --force)
+skills-sync *args:
+    uv run cli skills sync {% raw %}{{ args }}{% endraw %}
+
+# Pull the latest ai-tk-graph-copier template changes into this project
+update-template *args:
+    uvx copier update --trust {% raw %}{{ args }}{% endraw %}
+{%- if project_type in ["agent", "both"] %}
+
+# Chat with an agent profile (config/agents.yaml)
+agent profile="default" *query:
+    uv run cli agents run {% raw %}{{ profile }} {{ query }}{% endraw %}
+{%- endif %}
+{%- if project_type in ["workflow", "both"] %}
+
+# Run a workflow profile (config/workflows.yaml), e.g. `just workflow example/uppercase`
+workflow name="example" *args:
+    uv run cli workflow run {% raw %}{{ name }} {{ args }}{% endraw %}
+{%- endif %}
+{%- if "streamlit" in extras %}
+
+# Launch the Streamlit web app (pages from {{ package_name }}/ui/streamlit/pages)
+webapp:
+    entry=$(uv run python -c 'import pathlib, genai_tk; print(pathlib.Path(genai_tk.__file__).parent / "ui/streamlit/apps/streamlit.py")') && uv run streamlit run "$entry"
+{%- endif %}
+{%- if use_docker %}
+
+# Build the Docker image
+docker-build:
+    docker build -t {{ project_slug }}:latest .
+
+# Run the Docker image with the local .env
+docker-run:
+    docker run --rm -it --env-file .env -p 8501:8501 {{ project_slug }}:latest
+{%- endif %}

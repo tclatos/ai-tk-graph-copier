@@ -1,0 +1,29 @@
+"""Shared pytest fixtures: activate the `pytest` config profile (fake LLM, no API keys)."""
+
+{%- if project_type in ["workflow", "both"] %}
+
+import os
+from collections.abc import Generator
+{%- endif %}
+
+import pytest
+from genai_tk.config_mgmt.config_mngr import switch_profile
+{%- if project_type in ["workflow", "both"] %}
+from prefect.testing.utilities import prefect_test_harness
+{%- endif %}
+
+
+@pytest.fixture(scope="session", autouse=True)
+def use_pytest_profile() -> None:
+    switch_profile("pytest")
+{%- if project_type in ["workflow", "both"] %}
+
+
+@pytest.fixture(scope="session")
+def prefect_harness() -> Generator[None, None, None]:
+    """Run flows against an ephemeral, in-process Prefect server."""
+    os.environ.setdefault("PREFECT_LOGGING_TO_API_WHEN_MISSING_FLOW", "ignore")
+    os.environ["NO_PROXY"] = os.environ["no_proxy"] = "*"
+    with prefect_test_harness():
+        yield
+{%- endif %}

@@ -1,0 +1,55 @@
+"""Example Prefect workflow for {{ project_name }}.
+
+A workflow is a plain Prefect ``@flow`` paired with a ``WorkflowConfig`` model. Its profiles
+live in config/workflows.yaml (``default`` + named overrides):
+
+    uv run cli workflow run example --dry-run
+    uv run cli workflow run example/uppercase
+"""
+
+from pathlib import Path
+from typing import ClassVar
+
+from genai_tk.workflow.config import WorkflowConfig
+from loguru import logger
+from prefect import flow, task
+from pydantic import BaseModel, Field
+
+
+class ExampleResult(BaseModel):
+    """Outcome of the example workflow."""
+
+    processed: int
+    output_dir: str
+
+
+class ExampleWorkflowConfig(WorkflowConfig):
+    """Configuration for :func:`example_flow`."""
+
+    config_section: ClassVar[str] = "example"
+    flow: ClassVar[str] = "{{ package_name }}.flows.example_flow.example_flow"
+
+    description: str = Field(default="Copy text files from input_dir to output_dir", exclude=True)
+    input_dir: str
+    output_dir: str
+    uppercase: bool = False
+
+
+@task
+def transform_file(src: Path, dst_dir: Path, uppercase: bool) -> Path:
+    text = src.read_text(encoding="utf-8")
+    target = dst_dir / src.name
+    target.write_text(text.upper() if uppercase else text, encoding="utf-8")
+    return target
+
+
+@flow(name="example")
+def example_flow(input_dir: str, output_dir: str, uppercase: bool = False) -> ExampleResult:
+    """Copy (and optionally upper-case) every ``*.txt`` / ``*.md`` file of a directory."""
+    src, dst = Path(input_dir), Path(output_dir)
+    dst.mkdir(parents=True, exist_ok=True)
+    files = [p for p in sorted(src.glob("*")) if p.suffix in {".txt", ".md"}] if src.is_dir() else []
+    for path in files:
+        transform_file(path, dst, uppercase)
+    logger.info("Processed {} file(s) into {}", len(files), dst)
+    return ExampleResult(processed=len(files), output_dir=str(dst))

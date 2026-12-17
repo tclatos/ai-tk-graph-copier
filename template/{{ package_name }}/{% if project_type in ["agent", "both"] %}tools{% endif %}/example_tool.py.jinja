@@ -1,0 +1,45 @@
+"""Example LangChain tools for {{ project_name }}.
+
+Reference the factory from an agent profile (config/agents.yaml):
+
+    tools:
+      - factory: {{ package_name }}.tools.example_tool.create_example_tools
+"""
+
+import ast
+import operator
+
+from langchain_core.tools import BaseTool, tool
+
+_OPERATORS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Pow: operator.pow,
+    ast.USub: operator.neg,
+}
+
+
+def _evaluate(node: ast.AST) -> float:
+    if isinstance(node, ast.Constant) and isinstance(node.value, int | float):
+        return node.value
+    if isinstance(node, ast.BinOp) and type(node.op) in _OPERATORS:
+        return _OPERATORS[type(node.op)](_evaluate(node.left), _evaluate(node.right))
+    if isinstance(node, ast.UnaryOp) and type(node.op) in _OPERATORS:
+        return _OPERATORS[type(node.op)](_evaluate(node.operand))
+    raise ValueError(f"Unsupported expression: {ast.dump(node)}")
+
+
+@tool
+def calculator(expression: str) -> str:
+    """Evaluate an arithmetic expression such as '2 + 2', '10 * 5 / 2' or '3 ** 4'."""
+    try:
+        return str(_evaluate(ast.parse(expression, mode="eval").body))
+    except (ValueError, SyntaxError, ZeroDivisionError) as exc:
+        return f"Error evaluating '{expression}': {exc}"
+
+
+def create_example_tools() -> list[BaseTool]:
+    """Return the tools of this module for use in agent profiles."""
+    return [calculator]

@@ -1,0 +1,9 @@
+# Streamlit web application — launch with `just webapp`.
+ui:
+  app_name: {{ project_name }}
+  logo: null
+  pages_dir: ${paths.project}/{{ package_name }}/ui/streamlit/pages
+  navigation:
+    demos:
+      - demos/hello_agent.py
+      - genai_tk://demos/agent.py

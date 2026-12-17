@@ -1,0 +1,13 @@
+# Skills manifest — `uv run cli skills sync` installs/refreshes the skills declared under
+# `sources:` into ./skills/<tier>/ and records their content hash below `skills:` (lock).
+# Locally edited skills are kept (reported as "modified") unless you pass --force.
+#
+#   uv run cli skills sync --check   # CI: fail if skills drifted from their sources
+#   uv run cli skills add --skillssh <owner/repo>   # add community skills
+sources:
+  - package: genai_tk
+    tiers: [{{ skill_tiers | join(', ') }}]
+{%- if with_graph %}
+  - package: genai_graph
+    tiers: [{{ skill_tiers | join(', ') }}]
+{%- endif %}

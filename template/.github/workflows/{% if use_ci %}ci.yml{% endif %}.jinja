@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+{%- if dep_source == 'local' %}
+      # Local editable sources: check out the sibling repositories next to this one.
+      - uses: actions/checkout@v4
+        with:
+          repository: tclatos/genai-tk
+          path: _siblings/genai-tk
+{%- if with_graph %}
+      - uses: actions/checkout@v4
+        with:
+          repository: tclatos/genai-graph
+          path: _siblings/genai-graph
+{%- endif %}
+      - name: Point sources at the CI checkouts
+        run: sed -i 's#path = "{{ siblings_dir }}/#path = "_siblings/#' pyproject.toml
+{%- endif %}
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run cli skills sync --check
+      - run: uv run pytest

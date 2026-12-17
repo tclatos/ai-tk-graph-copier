@@ -1,0 +1,20 @@
+# Benchmark profiles — `uv run cli bench --help`.
+bench:
+  _model: genai_graph.bench.config.BenchConfig
+
+  default:
+    description: "Default benchmark profile for {{ project_name }}"
+    dataset_adapter: {{ package_name }}.adapter.DefaultBenchmarkAdapter
+    docgraph_profile: default
+    agent_profile: default
+    runs: ${paths.data_root}/bench/{profile}/runs.jsonl
+    scores: ${paths.data_root}/bench/{profile}/scores.jsonl
+    scores_summary: ${paths.data_root}/bench/{profile}/scores_summary.json
+    files:
+      pathspecs: ["*"]
+    runner:
+      concurrency: 5
+    grader:
+      enabled: true
+      llm: default
+      concurrency: 5

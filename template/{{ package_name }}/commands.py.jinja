@@ -1,0 +1,30 @@
+"""Project-specific CLI commands for {{ project_name }} (`uv run cli app --help`)."""
+
+from typing import Annotated
+
+import typer
+from genai_tk.cli.base import CliTopCommand
+from rich.console import Console
+
+console = Console()
+
+
+class ProjectCommands(CliTopCommand):
+    """CLI commands specific to {{ project_name }}."""
+
+    description: str = "{{ project_name }} commands"
+
+    def get_description(self) -> tuple[str, str]:
+        return "app", self.description
+
+    def register_sub_commands(self, cli_app: typer.Typer) -> None:
+        @cli_app.command()
+        def ask(
+            question: Annotated[str, typer.Argument(help="Question for the LLM")],
+            llm: Annotated[str | None, typer.Option("-m", "--llm", help="LLM id or tag (default: default LLM)")] = None,
+        ) -> None:
+            """Send a single question to the configured LLM — a quick end-to-end smoke test."""
+            from genai_tk.core.factories import get_llm
+
+            answer = get_llm(llm or "default").invoke(question)
+            console.print(answer.content)

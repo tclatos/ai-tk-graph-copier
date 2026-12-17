@@ -1,0 +1,22 @@
+# Document-graph build profiles — `uv run cli docgraph --help`.
+docgraph:
+  _model: genai_graph.bench.config.DocGraphProfileConfig
+
+  default:
+    description: "Default document-graph construction profile"
+    markdownize_profile: best
+    paths:
+      sources_dir: ${paths.data_root}/documents
+      markdown_dir: ${paths.data_root}/markdown
+      kg_db: ${paths.data_root}/kg/{{ package_name }}.db
+    llms:
+      summary: default
+      image: null
+    images:
+      enabled: false
+    build:
+      structure_strategy: auto
+      generate_summaries: true
+      fts: true
+      chunk_size_tokens: 1500
+      workers: 4

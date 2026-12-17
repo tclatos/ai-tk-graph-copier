@@ -1,0 +1,78 @@
+{%- set tk_extras = extras | join(',') -%}
+{%- set graph_extras = extras | select('in', ['aio-sandbox', 'deerflow', 'linkml', 'linkml-map']) | join(',') -%}
+[project]
+name = "{{ project_slug }}"
+version = "0.1.0"
+description = "{{ description }}"
+{%- if author_name %}
+authors = [{ name = "{{ author_name }}"{% if author_email %}, email = "{{ author_email }}"{% endif %} }]
+{%- endif %}
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "genai-tk{% if tk_extras %}[{{ tk_extras }}]{% endif %}",
+{%- if with_graph %}
+    "genai-graph{% if graph_extras %}[{{ graph_extras }}]{% endif %}",
+{%- endif %}
+]
+
+# Change extras with `copier update --trust --data 'extras=[...]'` (or `genai-new update`)
+# so the template answers stay the single source of truth.
+
+[tool.uv.sources]
+{%- if dep_source == 'local' %}
+genai-tk = { path = "{{ siblings_dir }}/genai-tk", editable = true }
+{%- if with_graph %}
+genai-graph = { path = "{{ siblings_dir }}/genai-graph", editable = true }
+{%- endif %}
+{%- else %}
+genai-tk = { git = "https://github.com/tclatos/genai-tk", rev = "{{ genai_tk_ref }}" }
+{%- if with_graph %}
+genai-graph = { git = "https://github.com/tclatos/genai-graph", rev = "{{ genai_graph_ref }}" }
+{%- endif %}
+{%- endif %}
+
+[dependency-groups]
+dev = [
+    "ruff>=0.11",
+    "pytest>=8",
+    "pytest-asyncio>=0.26",
+]
+
+[tool.uv]
+package = true
+default-groups = ["dev"]
+override-dependencies = [
+    "mcp>=2.0.0",
+]
+# Mirrors genai-tk's constraints (known-broken upstream releases).
+constraint-dependencies = [
+    "ipython<9",
+    "requests<2.34",
+    "alembic<1.18",
+    "openai!=2.44.0",
+    # genai-tk[deerflow] carries deerflow-harness as a direct URL requirement; uv needs
+    # consumers to restate transitive URL dependencies.
+    "deerflow-harness @ git+https://github.com/bytedance/deer-flow@795af20a6b79b22fd9e95f674554605c5bfb6cdc#subdirectory=backend/packages/harness",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["{{ package_name }}"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

@@ -1,0 +1,41 @@
+# Agent profiles — run with `uv run cli agents run <key> "..."`, list with `uv run cli agents list`.
+# Each profile has a `harness:` discriminator (langchain | deerflow).
+# Docs: https://github.com/tclatos/genai-tk/blob/main/docs/agents.md
+
+agent_defaults:
+  type: react
+  llm: null  # null = global default LLM (llm.models.default)
+  middlewares: []
+  checkpointer:
+    type: none
+  enable_planning: true
+  enable_file_system: true
+  skills:
+    directories:
+      - ${paths.project}/skills/custom
+      - ${paths.project}/skills/runtime
+      - ${paths.project}/skills/community
+  default_profile: default
+
+agents:
+  default:
+    harness: langchain
+    name: "{{ project_name }} assistant"
+    description: "General assistant with the example tools"
+    type: react
+    system_prompt: >
+      You are a helpful AI assistant for {{ project_name }}.
+      Use the available tools when they help answer the question.
+    tools:
+      - factory: {{ package_name }}.tools.example_tool.create_example_tools
+
+  research:
+    harness: langchain
+    name: "Research agent"
+    description: "Deep agent that plans, uses skills and writes structured answers"
+    type: deep
+    system_prompt: >
+      You are a research assistant. Plan your approach, read the relevant skills,
+      use the available tools and produce well-structured answers.
+    tools:
+      - factory: {{ package_name }}.tools.example_tool.create_example_tools
