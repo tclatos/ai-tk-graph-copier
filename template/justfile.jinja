@@ -14,6 +14,11 @@ install:
 doctor:
     uv run cli info doctor
 
+# List configured agent profiles and skills
+inventory:
+    uv run cli agents list
+    uv run cli skills list
+
 # Format and lint
 fmt:
     uv run ruff format .
